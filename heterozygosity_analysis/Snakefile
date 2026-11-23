@@ -1,0 +1,105 @@
+NEW_DIR = "batch_2/dtri_single_fly_20260901"
+
+rule all:
+    input:
+        NEW_DIR + "/plots/dtri_filtered.png",
+        NEW_DIR + "/plots/dtri_Muller_D_unfiltered_UMGC.png",
+        NEW_DIR + "/plots/dtri_Muller_D_filtered_UMGC.png",
+        "parsed/daur_parsed_new.tsv"
+
+
+rule parsing_dtri:
+    input:
+        NEW_DIR + "/filtered/dtri_filtered_new.vcf"
+    output:
+        NEW_DIR + "/parsed/dtri_filtered.tsv"
+    conda:
+        "envs/general.yaml"
+    resources:
+        runtime=60*6,
+        mem_mb=64000,
+        mem=64000,
+        cpus=14
+    threads:
+        14
+    script:
+        "scripts/freebayes_parse.py"
+
+
+rule plot_genotypes:
+    input:
+        NEW_DIR + "/parsed/dtri_filtered.tsv"
+    output:
+        NEW_DIR + "/plots/dtri_filtered.png"
+    conda:
+        "envs/general.yaml"
+    log:
+        NEW_DIR + "/logs/plot_genotypes/dtri.log"
+    resources:
+        runtime=60*6,
+        mem_mb=64000,
+        mem=64000,
+        cpus=1
+    threads:
+        1
+    script:
+        "scripts/plot_genotypes.py"
+
+#ploting only Muller_D
+rule plot_muller_D_unfiltered:
+    input:
+        NEW_DIR + "/parsed/dtri.tsv"
+    output:
+        NEW_DIR + "/plots/dtri_Muller_D_unfiltered_UMGC.png"
+    conda:
+        "envs/general.yaml"
+    log:
+        NEW_DIR + "/logs/plot_genotypes/dtri.log"
+    resources:
+        runtime=60*6,
+        mem_mb=64000,
+        mem=64000,
+        cpus=1
+    threads:
+        1
+    script:
+        "scripts/muller_d_plot.py"
+
+rule plot_muller_D_filtered:
+    input:
+        NEW_DIR + "/parsed/dtri_filtered.tsv"
+    output:
+        NEW_DIR + "/plots/dtri_Muller_D_filtered_UMGC.png"
+    conda:
+        "envs/general.yaml"
+    log:
+        NEW_DIR + "/logs/plot_genotypes/dtri.log"
+    resources:
+        runtime=60*6,
+        mem_mb=64000,
+        mem=64000,
+        cpus=1
+    threads:
+        1
+    script:
+        "scripts/muller_d_plot.py"
+
+
+
+# D. auraria parsing
+rule parsing_daur:
+    input:
+        "filtered/daur_filtered.vcf"
+    output:
+        "parsed/daur_parsed_new.tsv"
+    conda:
+        "envs/general.yaml"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	14
+    threads:
+        14
+    script:
+        "scripts/freebayes_parse.py"

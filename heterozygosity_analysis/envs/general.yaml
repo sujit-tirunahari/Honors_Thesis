@@ -1,0 +1,29 @@
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python = 3.10
+  - numpy<2
+  - bowtie2
+  - samtools
+  - fastp
+  - sambamba
+  - freebayes
+  - vcflib
+  #- pyvcf
+  - bcftools
+  - bedtools
+  - perl
+  - libnsl
+  - parallel
+  - pandas
+  - scipy
+  - scikit-learn
+  - matplotlib
+  - plotly
+  - numba
+  - scikit-allel
+  - dask
+  - pip
+  - plotnine
+  
