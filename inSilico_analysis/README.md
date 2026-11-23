@@ -15,7 +15,6 @@ Developed for my genetics honors thesis project.
 
 - Python
 - Snakemake
-- Any additional software required by the workflow
 
 ## Inputs
 
