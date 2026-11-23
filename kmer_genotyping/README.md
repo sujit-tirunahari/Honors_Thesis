@@ -17,7 +17,7 @@ The pipeline uses Snakemake to perform the following steps:
 ## Input Files
 
 - Two reference FASTA assemblies representing Muller D haplotypes 1 and 2.
-- Illumina FASTQ files containing sequencing reads from individual samples.
+- Illumina FASTQ or FASTA files containing sequencing reads from individual samples.
 - Configuration file specifying sample information and file paths.
 
 Reference genomes and sequencing data are not included in this repository.
