@@ -1,58 +1,50 @@
-daur_hap1 = "resources/250909_for_sujit_ispcr/daur_hap/asm.hic.hap1.p_ctg.fasta"
-daur_hap2 = "resources/250909_for_sujit_ispcr/daur_hap/asm.hic.hap2.p_ctg.fasta"
-dtri_hap1 = "resources/250909_for_sujit_ispcr/dtri_hap/asm.hic.hap1.p_ctg.fasta"
-dtri_hap2 = "resources/250909_for_sujit_ispcr/dtri_hap/asm.hic.hap2.p_ctg.fasta"
-daur_genome = "resources/250909_for_sujit_ispcr/daur_genome.fasta"
-dtri_genome = "resources/250909_for_sujit_ispcr/dtri_genome.fasta"
+#primer files:
 primer_daur = "primer_daur.ipcress"
 primer_dtri = "primer_dtri.ipcress"
-query_daur = "resources/blast/query_seq.fasta"
+
+#new primer files:
 primer_dtri_new = "resources/primer_dtri_new.ipcress"
 
+#Muller_D haplotype fasta files:
 v2_hap1 = "/scratch/sat256/inSilico/resources/v2/Muller_D.hap1.fasta"
 v2_hap2 = "/scratch/sat256/inSilico/resources/v2/Muller_D.hap2.fasta"
 
 rule all:
     input:
-        #"results/daur_hap1.txt",
-        #"results/daur_hap2.txt",
-        #"results/dtri_hap1.txt",
-        #"results/dtri_hap2.txt",
-        #"ipcress_comparison_dtri_ref_4.csv",
-        #"results/dtri_hap1_new_full.txt",
-        #"results/dtri_hap2_new_full.txt",
-        "results/v2/hap2.txt",
-        #"results/dtri_reference.txt",
-        #"results/daur_reference.txt",
-        #"ipcress_reference_dtri.csv",
-        #"ipcress_reference_daur.csv",
-        #"ipcress_comparison_dtri.csv",
-        #"ipcress_comparison_daur.csv",
-        #"resources/blast/daur_genome_database.nhr",
-        #"resources/blast/daur_genome_database.nin",
-        #"resources/blast/daur_genome_database.nsq",
-        #"results/daur_blast.txt",
-        #"results/dtri_hap1_new.txt",
-        #"results/dtri_hap2_new.txt",
-        #"ipcress_comparison_dtri_new.csv"
+        "results/v2/hap2.txt"
 
 
-rule inSilico_dtri_ref:
+rule inSilico_dtri_ref_hap1:
     input:
         primer = primer_dtri_new,
-        #dtri = dtri_genome,
-        #hap1 = v2_hap1
+        hap1 = v2_hap1
+    output:
+        out1 = "results/v2/hap1.txt",
+    conda:
+        "exonerate"
+    log:
+        log1 = "logs/dtri_hap1_new.log",
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	12
+    threads:
+        12 
+    shell:
+        "ipcress -P -m 1 {input.primer} {input.hap1} > {output.out1} 2> {log.log1}"
+
+
+rule inSilico_dtri_ref_hap2:
+    input:
+        primer = primer_dtri_new,
         hap2 = v2_hap2
     output:
-        #out1 = "results/dtri_ref_new.txt"
-        out1 = "results/v2/hap2.txt",
-        #out2 = "results/dtri_hap2_new_full.txt"
+        out2 = "results/v2/hap2.txt",
     conda:
         "exonerate"
     log:
-        #log1 = "logs/dtri_ref_new.log"
-        log1 = "logs/dtri_hap1_new.log",
-        #log2 = "logs/dtri_hap2_new.log"
+        log2 = "logs/dtri_hap2_new.log",
     resources:
         runtime = 60*6,
         mem_mb = 64000,
@@ -61,183 +53,5 @@ rule inSilico_dtri_ref:
     threads:
         12 
     shell:
-        "ipcress -P -m 1 {input.primer} {input.hap2} > {output.out1} 2> {log.log1}"
+        "ipcress -P -m 1 {input.primer} {input.hap2} > {output.out2} 2> {log.log2}"
 
-'''
-rule ipcress_summary_dtri_new:
-    input:
-        "results/dtri_ref_new.txt"
-        #"results/dtri_hap1_new.txt",
-        #"results/dtri_hap2_new.txt"
-    output:
-        "ipcress_comparison_dtri_ref_4.csv"
-    script:
-        "python_scripts/combine.py"
-
-
-
-
-
-rule blast_database_daur:
-    input:
-        genome = daur_hap1
-    output:
-        nhr = "resources/blast/daur_genome_database.nhr",
-        nin = "resources/blast/daur_genome_database.nin",
-        nsq = "resources/blast/daur_genome_database.nsq"
-    params:
-        prefix = "resources/blast/daur_genome_database"
-    conda:
-        "blast"
-    log:
-        log1 = "logs/daur_blast_database"
-    resources:
-        runtime = 60*6,
-        mem_mb = 64000,
-        mem = 64000,
-        cpus = 	12
-    threads:
-        12
-    shell:
-        "makeblastdb -in {input.genome} -dbtype nucl -out {params.prefix} 2> {log.log1}"
-
-rule blast_daur:
-    input:
-        query = query_daur
-    output:
-        out = "results/daur_blast.txt"
-    conda:
-        "blast"
-    log:
-        log1 = "logs/daur_blast"
-    resources:
-        runtime = 60*6,
-        mem_mb = 64000,
-        mem = 64000,
-        cpus = 	12
-    threads:
-        12
-    shell:
-        "blastn -query {input.query} -db resources/blast/daur_genome_database -out {output.out} -outfmt 6"
-
-    
-
-
-
-rule inSilico_reference:
-    input:
-        primer_tri = primer_dtri,
-        primer_aur = primer_daur,
-        dtri = dtri_genome,
-        daur = daur_genome
-    output:
-        out1 = "results/dtri_reference.txt",
-        out2 = "results/daur_reference.txt"
-    conda:
-        "exonerate"
-    log:
-        log1 = "logs/dtri_reference.log",
-        log2 = "logs/daur_reference.log"
-    resources:
-        runtime = 60*6,
-        mem_mb = 64000,
-        mem = 64000,
-        cpus = 	12
-    threads:
-        12 
-    shell:
-        """
-        ipcress -m 2 {input.primer_tri} {input.dtri} > {output.out1} 2> {log.log1}
-        ipcress -m 2 {input.primer_aur} {input.daur} > {output.out2} 2> {log.log2}
-        """
-
-rule ipcress_summary_dtri_reference:
-    input:
-        "results/dtri_reference.txt"
-    output:
-        "ipcress_reference_dtri.csv"
-    script:
-        "python_scripts/combine.py"
-
-rule ipcress_summary_daur_reference:
-    input:
-        "results/daur_reference.txt"
-    output:
-        "ipcress_reference_daur.csv"
-    script:
-        "python_scripts/combine.py"
-
-
-
-
-rule inSilico_dtri:
-    input:
-        primer = primer_dtri,
-        hap1 = dtri_hap1,
-        hap2 = dtri_hap2
-    output:
-        out1 = "results/dtri_hap1.txt",
-        out2 = "results/dtri_hap2.txt"
-    conda:
-        "exonerate"
-    log:
-        log1 = "logs/dtri_hap1.log",
-        log2 = "logs/dtri_hap2.log"
-    resources:
-        runtime = 60*6,
-        mem_mb = 64000,
-        mem = 64000,
-        cpus = 	12
-    threads:
-        12 
-    shell:
-        """
-        ipcress -m 2 {input.primer} {input.hap1} > {output.out1} 2> {log.log1}
-        ipcress -m 2 {input.primer} {input.hap2} > {output.out2} 2> {log.log2}
-        """
-
-rule inSilico_daur:
-    input:
-        primer = primer_daur,
-        hap1 = daur_hap1,
-        hap2 = daur_hap2
-    output:
-        out1 = "results/daur_hap1.txt",
-        out2 = "results/daur_hap2.txt"
-    conda:
-        "exonerate"
-    log:
-        log1 = "logs/daur_hap1.log",
-        log2 = "logs/daur_hap2.log"
-    resources:
-        runtime = 60*6,
-        mem_mb = 64000,
-        mem = 64000,
-        cpus = 	12
-    threads:
-        12 
-    shell:
-        """
-        ipcress -m 2 {input.primer} {input.hap1} > {output.out1} 2> {log.log1}
-        ipcress -m 2 {input.primer} {input.hap2} > {output.out2} 2> {log.log2}
-        """
-
-rule ipcress_summary_dtri:
-    input:
-        "results/dtri_hap1.txt",
-        "results/dtri_hap2.txt"
-    output:
-        "ipcress_comparison_dtri.csv"
-    script:
-        "python_scripts/combine.py"
-
-rule ipcress_summary_daur:
-    input:
-        "results/daur_hap1.txt",
-        "results/daur_hap2.txt"
-    output:
-        "ipcress_comparison_daur.csv"
-    script:
-        "python_scripts/combine.py"
-
-'''
