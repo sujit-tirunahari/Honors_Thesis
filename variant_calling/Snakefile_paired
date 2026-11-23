@@ -1,0 +1,400 @@
+#--conda-prefix /scratch/sat256/illumina/snakemake_pipeline/.snakemake/conda
+
+import os
+
+from snakemake.io import glob_wildcards
+
+dtri = "/scratch/sat256/illumina/snakemake_pipeline/ref_genomes/dtri_genome.fasta"
+daur = "/scratch/sat256/illumina/snakemake_pipeline/ref_genomes/daur_genome.fasta"
+
+ids1_fastq = set(glob_wildcards("new_dtri_samples/0807_samples/{id}_1.fastq.gz").id)
+ids2_fastq = set(glob_wildcards("new_dtri_samples/0807_samples/{id}_2.fastq.gz").id)
+
+ids1_fq = set(glob_wildcards("new_dtri_samples/0807_samples/{id}_1.fq.gz").id)
+ids2_fq = set(glob_wildcards("new_dtri_samples/0807_samples/{id}_2.fq.gz").id)
+
+fastq_ids = ids1_fastq & ids2_fastq
+fq_ids = ids1_fq & ids2_fq
+
+SRR = sorted(fastq_ids | fq_ids)
+
+def get_r1(wildcards):
+    if wildcards.id in fastq_ids:
+        return f"new_dtri_samples/0807_samples/{wildcards.id}_1.fastq.gz"
+    elif wildcards.id in fq_ids:
+        return f"new_dtri_samples/0807_samples/{wildcards.id}_1.fq.gz"
+    else:
+        raise ValueError(f"Could not find R1 file for sample {wildcards.id}")
+
+
+def get_r2(wildcards):
+    if wildcards.id in fastq_ids:
+        return f"new_dtri_samples/0807_samples/{wildcards.id}_2.fastq.gz"
+    elif wildcards.id in fq_ids:
+        return f"new_dtri_samples/0807_samples/{wildcards.id}_2.fq.gz"
+    else:
+        raise ValueError(f"Could not find R2 file for sample {wildcards.id}")
+
+ids = glob_wildcards("batch_2/trimmed_dtri/{id}.R1.trimmed.fastq.gz").id
+
+DTRI_REGIONS_FILE = "ref_genomes/dtri_regions.txt"
+
+with open(DTRI_REGIONS_FILE) as f:
+    DTRI_REGIONS = [
+        line.strip()
+        for line in f
+        if line.strip()
+    ]
+
+DTRI_CHUNKS = [
+    str(i)
+    for i in range(len(DTRI_REGIONS))
+]
+
+DTRI_REGION_BY_CHUNK = {
+    str(i): region
+    for i, region in enumerate(DTRI_REGIONS)
+}
+
+DTRI_BATCH_SIZE = 200
+
+DTRI_CHUNKS = sorted(DTRI_CHUNKS, key=lambda x: int(x))
+
+DTRI_BATCHES = {
+    str(batch_number): DTRI_CHUNKS[start:start + DTRI_BATCH_SIZE]
+    for batch_number, start in enumerate(
+        range(0, len(DTRI_CHUNKS), DTRI_BATCH_SIZE)
+    )
+}
+
+DTRI_BATCH_IDS = list(DTRI_BATCHES.keys())
+
+
+rule all:
+    input:
+        "batch_2/filtered_dtri/dtri_filtered_new.vcf"
+
+rule fastp_trim:
+    input:
+        r1 = get_r1,
+        r2 = get_r2
+    output:
+        r1_trimmed = "batch_2/trimmed_dtri/{id}.R1.trimmed.fastq.gz",
+        r2_trimmed = "batch_2/trimmed_dtri/{id}.R2.trimmed.fastq.gz",
+        unpaired = "batch_2/trimmed_dtri/{id}.unpaired.fastq.gz",
+        html_file = "info_dtri/{id}.html",
+        json_file = "info_dtri/{id}.json"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/fastp_dtri/{id}.log"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	12
+    threads:
+        12
+    shell:
+        "fastp -i {input.r1} -I {input.r2} -o {output.r1_trimmed} -O {output.r2_trimmed} --unpaired1 {output.unpaired} --unpaired2 {output.unpaired} --cut_right -h {output.html_file} -j {output.json_file} &> {log}"
+
+rule bowtie2_index_ref_dtri:
+    input:
+        dtri_genome = dtri
+    output:
+        "indexed_genome/dtri.1.bt2",
+        "indexed_genome/dtri.2.bt2",
+        "indexed_genome/dtri.3.bt2",
+        "indexed_genome/dtri.4.bt2",
+        "indexed_genome/dtri.rev.1.bt2",
+        "indexed_genome/dtri.rev.2.bt2"
+    conda:
+        "envs/general.yaml"
+    shell:
+        "bowtie2-build {input.dtri_genome} indexed_genome/dtri"
+
+rule bowtie2:
+    input:
+        r1 = "batch_2/trimmed_dtri/{id}.R1.trimmed.fastq.gz",
+        r2 = "batch_2/trimmed_dtri/{id}.R2.trimmed.fastq.gz",
+        U = "batch_2/trimmed_dtri/{id}.unpaired.fastq.gz",
+        index = "indexed_genome/dtri.1.bt2"
+    output:
+        temp("batch_2/aligned_dtri/{id}.bam")
+    params:
+        threads=10,
+        rgID="{id}",
+        ref = "indexed_genome/dtri"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/bowtie2_dtri/{id}.log"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	10
+    threads:
+        10
+    shell:
+        "bowtie2 --no-unal -x {params.ref} -p {params.threads} --rg-id {params.rgID} --rg SM:{params.rgID} -1 {input.r1} -2 {input.r2} -U {input.U} | samtools view -q 20 -b | samtools sort -m 3G -@ 4 -o {output}"
+
+rule sambamba:
+    input:
+        bam_file = "batch_2/aligned_dtri/{id}.bam"
+    output:
+        undup = temp("batch_2/markdup_dtri/{id}.bam")
+    params:
+        threads = 14,
+        tmp = "./tmp"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/sambamba_dtri/{id}.log"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	14
+    threads:
+        14
+    shell:
+         "sambamba markdup -t {params.threads} --tmpdir={params.tmp} {input.bam_file} {output.undup} 2> {log}"
+
+rule merge_dtri:
+    input:
+        bam_files = expand("batch_2/markdup_dtri/{id}.bam", id = SRR)
+    output:
+        "batch_2/merged_dtri/dtri_merged.bam"
+    params:
+        threads = 14
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/merge_dtri/dtri.log"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	14
+    threads:
+        14
+    shell:
+         "sambamba merge -t {params.threads} {output} {input.bam_files} &> {log}"
+
+rule index_merged_dtri:
+    input:
+        bam="batch_2/merged_dtri/dtri_merged.bam"
+    output:
+        bai="batch_2/merged_dtri/dtri_merged.bam.bai"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/index_merged_dtri/dtri.log"
+    resources:
+        runtime=60,
+        mem_mb=4000,
+        mem=4000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        samtools index {input.bam} {output.bai} > {log} 2>&1
+        """
+
+rule freebayes_dtri_chunk:
+    input:
+        bam="batch_2/merged_dtri/dtri_merged.bam",
+        bai="batch_2/merged_dtri/dtri_merged.bam.bai",
+        ref=dtri
+    output:
+        temp("batch_2/variants_dtri/chunks/dtri.{chunk}.vcf")
+    params:
+        region=lambda wildcards: DTRI_REGION_BY_CHUNK[wildcards.chunk],
+        cov=10000,
+        ploidy=2
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/freebayes_dtri/chunks/dtri.{chunk}.log"
+    resources:
+        runtime=60*24,
+        mem_mb=32000,
+        mem=32000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        freebayes --standard-filters -p {params.ploidy} -f {input.ref} -r "{params.region}" -g {params.cov} {input.bam} > {output} 2> {log}
+        """
+
+rule bgzip_freebayes_dtri_chunk:
+    input:
+        "batch_2/variants_dtri/chunks/dtri.{chunk}.vcf"
+    output:
+        temp("batch_2/variants_dtri/chunks/dtri.{chunk}.vcf.gz")
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/bgzip_freebayes_dtri/dtri.{chunk}.log"
+    resources:
+        runtime=60*3,
+        mem_mb=8000,
+        mem=8000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        bgzip -c {input} > {output} 2> {log}
+        """
+
+rule index_freebayes_dtri_chunk:
+    input:
+        vcf="batch_2/variants_dtri/chunks/dtri.{chunk}.vcf.gz"
+    output:
+        tbi=temp("batch_2/variants_dtri/chunks/dtri.{chunk}.vcf.gz.tbi")
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/index_freebayes_dtri/dtri.{chunk}.log"
+    resources:
+        runtime=60*3,
+        mem_mb=8000,
+        mem=8000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        bcftools index --force --tbi {input.vcf} > {log} 2>&1
+        """
+
+rule concat_freebayes_dtri_batch:
+    input:
+        calls=lambda wildcards: [
+            f"batch_2/variants_dtri/chunks/dtri.{chunk}.vcf.gz"
+            for chunk in DTRI_BATCHES[wildcards.batch]
+        ],
+        indexes=lambda wildcards: [
+            f"batch_2/variants_dtri/chunks/dtri.{chunk}.vcf.gz.tbi"
+            for chunk in DTRI_BATCHES[wildcards.batch]
+        ]
+    output:
+        vcf=temp("batch_2/variants_dtri/batches/dtri.batch_{batch}.vcf.gz"),
+        index=temp("batch_2/variants_dtri/batches/dtri.batch_{batch}.vcf.gz.tbi")
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/concat_freebayes_dtri/batches/dtri.batch_{batch}.log"
+    resources:
+        runtime=60*3,
+        mem_mb=16000,
+        mem=16000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        bcftools concat --allow-overlaps -Oz -o {output.vcf} {input.calls} > {log} 2>&1
+        bcftools index --force --tbi {output.vcf} >> {log} 2>&1
+        """
+
+rule concat_freebayes_dtri:
+    input:
+        calls=expand(
+            "batch_2/variants_dtri/batches/dtri.batch_{batch}.vcf.gz",
+            batch=DTRI_BATCH_IDS
+        ),
+        indexes=expand(
+            "batch_2/variants_dtri/batches/dtri.batch_{batch}.vcf.gz.tbi",
+            batch=DTRI_BATCH_IDS
+        )
+    output:
+        "batch_2/variants_dtri/dtri_unfiltered.vcf"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/concat_freebayes_dtri/dtri.log"
+    resources:
+        runtime=60*6,
+        mem_mb=16000,
+        mem=16000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        bcftools concat --allow-overlaps -Ov -o {output} {input.calls} > {log} 2>&1
+        """
+
+rule filter_freebayes_dtri:
+    input:
+        vcf="batch_2/variants_dtri/dtri_unfiltered.vcf"
+    output:
+        "batch_2/variants_dtri/dtri.vcf"
+    params:
+        q=20
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/filter_freebayes_dtri/dtri.log"
+    resources:
+        runtime=60*6,
+        mem_mb=16000,
+        mem=16000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        vcffilter -f "QUAL > {params.q}" {input.vcf} 2> {log} | vcfbiallelic > {output} 2>> {log}
+        """
+
+rule bcftools_dtri:
+    input:
+        "batch_2/variants_dtri/dtri.vcf"
+    output:
+        "batch_2/filtered_dtri/dtri_filtered_new.vcf"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/bcftools_dtri/dtri.log"
+    resources:
+        runtime = 60*24,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	16
+    threads:
+        16
+    shell:
+        """
+        bcftools filter -S . -e '(GT="het" && (FMT/AD[:0]<5 || FMT/AD[:1]<5)) || (GT="hom_alt" && (FMT/AD[:1]<10 || FMT/AD[:0]>2))' -Ou {input} 2> {log} | \
+        bcftools view -i 'F_MISSING <= 0.5' -Ov -o {output} - 
+        """
+
+rule bgzip_tabix_dtri:
+    input:
+        "batch_2/variants_dtri/dtri.vcf"
+    output:
+        vcf="batch_2/variants_dtri/dtri.vcf.gz",
+        tbi="batch_2/variants_dtri/dtri.vcf.gz.tbi"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/bgzip_tabix_dtri/dtri.log"
+    resources:
+        runtime=30,
+        mem_mb=1000,
+        mem=1000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        bgzip -c {input} > {output.vcf} 2> {log}
+        tabix -f -p vcf {output.vcf} >> {log} 2>&1
+        """
+
