@@ -1,0 +1,48 @@
+
+# Raw sequencing data
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+
+# Genome assemblies and references
+*.fasta
+*.fa
+*.fna
+*.fai
+*.gff
+*.gff3
+*.gtf
+
+# Alignment and variant files
+*.sam
+*.bam
+*.bai
+*.cram
+*.vcf
+*.vcf.gz
+*.bcf
+*.tbi
+
+# K-mer databases
+*.kmc_pre
+*.kmc_suf
+
+# Generated outputs
+results/
+output/
+outputs/
+logs/
+*.log
+slurm-*.out
+*.tmp
+
+# Snakemake and Python temporary files
+.snakemake/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Local environments and credentials
+.env
+.venv/
