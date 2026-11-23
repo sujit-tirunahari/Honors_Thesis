@@ -1,0 +1,35 @@
+hap1: "/path/to/MullerD.hap1.fasta"
+hap2: "/path/to/MullerD.hap2.fasta"
+project_dir: "/path/to/original/project"
+output_dir: "results"
+kmer_size: 21
+
+# Sample IDs (only a subset are used as an example)
+samples:
+  - Y1695422
+  - Y1695423
+  - Y1695424
+  - Y1695428
+  - Y1695429
+  - Y1695430
+  - Y1695431
+  - Y1695432
+  - Y1695609
+  - Y1695610
+  - Y1695611
+  - Y1695617
+
+# FASTQ example files
+fastq_files:
+  Y1695422: "447509-Y1695422_2_Y1695422-Z0006-2.fastq.gz"
+  Y1695423: "447509-Y1695423_1_Y1695423-Z0006-1.fastq.gz"
+  Y1695424: "447509-Y1695424_4_Y1695424-Z0006-4.fastq.gz"
+  Y1695428: "447509-Y1695428_8_Y1695428-Z0006-8.fastq.gz"
+  Y1695429: "447509-Y1695429_7_Y1695429-Z0006-7.fastq.gz"
+  Y1695430: "447509-Y1695430_10_Y1695430-Z0006-10.fastq.gz"
+  Y1695431: "447509-Y1695431_9_Y1695431-Z0006-9.fastq.gz"
+  Y1695432: "447509-Y1695432_12_Y1695432-Z0006-12.fastq.gz"
+  Y1695609: "447509-Y1695609_3_Y1695609-Z0006-3.fastq.gz"
+  Y1695610: "447509-Y1695610_6_Y1695610-Z0006-6.fastq.gz"
+  Y1695611: "447509-Y1695611_5_Y1695611-Z0006-5.fastq.gz"
+  Y1695617: "447509-Y1695617_11_Y1695617-Z0006-11.fastq.gz"

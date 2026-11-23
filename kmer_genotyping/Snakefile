@@ -1,0 +1,344 @@
+configfile: "config.yaml"
+
+hap1 = config["hap1"]
+hap2 = config["hap2"]
+
+NEW_SAMPLES = config["samples"]
+
+NEW_KMER_DIR = config["output_dir"]
+
+NEW_DIR = config["project_dir"] + "/batch_2/dtri_single_fly_20260901"
+
+NEW_FASTQ_DIR = NEW_DIR + "/fastqs"
+
+NEW_FASTQ_FILES = config["fastq_files"]
+
+def get_new_fastq(wildcards):
+    return f"{NEW_FASTQ_DIR}/{NEW_FASTQ_FILES[wildcards.id]}"
+
+
+rule all:
+    input:
+        NEW_KMER_DIR + "/genotypes/kmer_genotypes.tsv",
+        NEW_KMER_DIR + "/plots/png/all_samples_kmer_boxplot.png"
+
+
+
+#kmer analysis (for genotyping)
+
+rule kmc_hap1:
+    input:
+        fasta = hap1
+    output:
+        pre = "results/reference_db/db_hap1.kmc_pre",
+        suf = "results/reference_db/db_hap1.kmc_suf"
+    params:
+        db = "results/reference_db/db_hap1",
+        tmp = "results/tmp"
+    conda:
+        "envs/kmc.yaml"
+    log:
+        "logs/results/kmc_hap1.log"
+    resources:
+        runtime = 60*6,
+        mem_mb = 16000,
+        mem = 16000,
+        cpus = 4
+    threads:
+        4
+    shell:
+        """
+        kmc -k21 -fm -ci1 -cx1 -t{threads} {input.fasta} {params.db} {params.tmp} > {log} 2>&1
+        """
+
+rule kmc_hap2:
+    input:
+        fasta = hap2
+    output:
+        pre = "results/reference_db/db_hap2.kmc_pre",
+        suf = "results/reference_db/db_hap2.kmc_suf"
+    params:
+        db = "results/reference_db/db_hap2",
+        tmp = "results/tmp"
+    conda:
+        "envs/kmc.yaml"
+    log:
+        "logs/results/kmc_hap2.log"
+    resources:
+        runtime = 60*6,
+        mem_mb = 16000,
+        mem = 16000,
+        cpus = 4
+    threads:
+        4
+    shell:
+        """
+        kmc -k21 -fm -ci1 -cx1 -t{threads} {input.fasta} {params.db} {params.tmp} > {log} 2>&1
+        """
+
+
+rule kmc_unique_hap1:
+    input:
+        hap1_pre="results/reference_db/db_hap1.kmc_pre",
+        hap1_suf="results/reference_db/db_hap1.kmc_suf",
+        hap2_pre="results/reference_db/db_hap2.kmc_pre",
+        hap2_suf="results/reference_db/db_hap2.kmc_suf"
+    output:
+        pre="results/reference_db/db_unique_hap1.kmc_pre",
+        suf="results/reference_db/db_unique_hap1.kmc_suf"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        kmc_tools simple results/reference_db/db_hap1 results/reference_db/db_hap2 kmers_subtract results/reference_db/db_unique_hap1
+        """
+
+rule kmc_unique_hap2:
+    input:
+        hap1_pre="results/reference_db/db_hap1.kmc_pre",
+        hap1_suf="results/reference_db/db_hap1.kmc_suf",
+        hap2_pre="results/reference_db/db_hap2.kmc_pre",
+        hap2_suf="results/reference_db/db_hap2.kmc_suf"
+    output:
+        pre="results/reference_db/db_unique_hap2.kmc_pre",
+        suf="results/reference_db/db_unique_hap2.kmc_suf"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        kmc_tools simple results/reference_db/db_hap2 results/reference_db/db_hap1 kmers_subtract results/reference_db/db_unique_hap2
+        """
+
+rule kmc_shared:
+    input:
+        hap1_pre="results/reference_db/db_hap1.kmc_pre",
+        hap1_suf="results/reference_db/db_hap1.kmc_suf",
+        hap2_pre="results/reference_db/db_hap2.kmc_pre",
+        hap2_suf="results/reference_db/db_hap2.kmc_suf"
+    output:
+        pre="results/reference_db/db_shared.kmc_pre",
+        suf="results/reference_db/db_shared.kmc_suf"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        kmc_tools simple results/reference_db/db_hap1 results/reference_db/db_hap2 intersect results/reference_db/db_shared
+        """
+
+rule dump_reference_kmers:
+    input:
+        hap1_pre="results/reference_db/db_unique_hap1.kmc_pre",
+        hap1_suf="results/reference_db/db_unique_hap1.kmc_suf",
+        hap2_pre="results/reference_db/db_unique_hap2.kmc_pre",
+        hap2_suf="results/reference_db/db_unique_hap2.kmc_suf",
+        shared_pre="results/reference_db/db_shared.kmc_pre",
+        shared_suf="results/reference_db/db_shared.kmc_suf"
+    output:
+        hap1="results/reference_kmers/unique_hap1.txt",
+        hap2="results/reference_kmers/unique_hap2.txt",
+        shared="results/reference_kmers/shared.txt"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        kmc_tools transform results/reference_db/db_unique_hap1 dump {output.hap1}
+        kmc_tools transform results/reference_db/db_unique_hap2 dump {output.hap2}
+        kmc_tools transform results/reference_db/db_shared dump {output.shared}
+        """
+
+
+
+rule kmc_sample:
+    input:
+        fastq=get_new_fastq
+    output:
+        pre=NEW_KMER_DIR + "/sample_db/{id}.kmc_pre",
+        suf=NEW_KMER_DIR + "/sample_db/{id}.kmc_suf"
+    params:
+        db=lambda wc: f"{NEW_KMER_DIR}/sample_db/{wc.id}",
+        tmp=lambda wc: f"{NEW_KMER_DIR}/tmp/{wc.id}"
+    conda:
+        "envs/kmc.yaml"
+    log:
+        NEW_DIR + "/logs/kmers/sample/{id}.log"
+    resources:
+        runtime=60*6,
+        mem_mb=32000,
+        mem=32000,
+        cpus=8
+    threads:
+        8
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/sample_db
+        mkdir -p {params.tmp}
+        mkdir -p {NEW_DIR}/logs/kmers/sample
+        kmc -k21 -fq -t{threads} {input.fastq} {params.db} {params.tmp} > {log} 2>&1
+        """
+
+
+rule intersect_sample_hap1:
+    input:
+        ref_pre="results/reference_db/db_unique_hap1.kmc_pre",
+        ref_suf="results/reference_db/db_unique_hap1.kmc_suf",
+        sample_pre=NEW_KMER_DIR + "/sample_db/{id}.kmc_pre",
+        sample_suf=NEW_KMER_DIR + "/sample_db/{id}.kmc_suf"
+    output:
+        pre=NEW_KMER_DIR + "/intersections/{id}_hap1.kmc_pre",
+        suf=NEW_KMER_DIR + "/intersections/{id}_hap1.kmc_suf"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/intersections
+        kmc_tools simple results/reference_db/db_unique_hap1 {NEW_KMER_DIR}/sample_db/{wildcards.id} intersect {NEW_KMER_DIR}/intersections/{wildcards.id}_hap1 -ocright
+        """
+
+
+rule intersect_sample_hap2:
+    input:
+        ref_pre="results/reference_db/db_unique_hap2.kmc_pre",
+        ref_suf="results/reference_db/db_unique_hap2.kmc_suf",
+        sample_pre=NEW_KMER_DIR + "/sample_db/{id}.kmc_pre",
+        sample_suf=NEW_KMER_DIR + "/sample_db/{id}.kmc_suf"
+    output:
+        pre=NEW_KMER_DIR + "/intersections/{id}_hap2.kmc_pre",
+        suf=NEW_KMER_DIR + "/intersections/{id}_hap2.kmc_suf"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/intersections
+        kmc_tools simple results/reference_db/db_unique_hap2 {NEW_KMER_DIR}/sample_db/{wildcards.id} intersect {NEW_KMER_DIR}/intersections/{wildcards.id}_hap2 -ocright
+        """
+
+
+rule intersect_sample_shared:
+    input:
+        ref_pre="results/reference_db/db_shared.kmc_pre",
+        ref_suf="results/reference_db/db_shared.kmc_suf",
+        sample_pre=NEW_KMER_DIR + "/sample_db/{id}.kmc_pre",
+        sample_suf=NEW_KMER_DIR + "/sample_db/{id}.kmc_suf"
+    output:
+        pre=NEW_KMER_DIR + "/intersections/{id}_shared.kmc_pre",
+        suf=NEW_KMER_DIR + "/intersections/{id}_shared.kmc_suf"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/intersections
+        kmc_tools simple results/reference_db/db_shared {NEW_KMER_DIR}/sample_db/{wildcards.id} intersect {NEW_KMER_DIR}/intersections/{wildcards.id}_shared -ocright
+        """
+
+
+rule dump_sample_kmers:
+    input:
+        hap1_pre=NEW_KMER_DIR + "/intersections/{id}_hap1.kmc_pre",
+        hap1_suf=NEW_KMER_DIR + "/intersections/{id}_hap1.kmc_suf",
+        hap2_pre=NEW_KMER_DIR + "/intersections/{id}_hap2.kmc_pre",
+        hap2_suf=NEW_KMER_DIR + "/intersections/{id}_hap2.kmc_suf",
+        shared_pre=NEW_KMER_DIR + "/intersections/{id}_shared.kmc_pre",
+        shared_suf=NEW_KMER_DIR + "/intersections/{id}_shared.kmc_suf"
+    output:
+        hap1=NEW_KMER_DIR + "/dumps/{id}_hap1.txt",
+        hap2=NEW_KMER_DIR + "/dumps/{id}_hap2.txt",
+        shared=NEW_KMER_DIR + "/dumps/{id}_shared.txt"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/dumps
+        kmc_tools transform {NEW_KMER_DIR}/intersections/{wildcards.id}_hap1 dump {output.hap1}
+        kmc_tools transform {NEW_KMER_DIR}/intersections/{wildcards.id}_hap2 dump {output.hap2}
+        kmc_tools transform {NEW_KMER_DIR}/intersections/{wildcards.id}_shared dump {output.shared}
+        """
+
+
+rule fill_zero_kmers:
+    input:
+        ref_hap1="results/reference_kmers/unique_hap1.txt",
+        ref_hap2="results/reference_kmers/unique_hap2.txt",
+        ref_shared="results/reference_kmers/shared.txt",
+        sample_hap1=NEW_KMER_DIR + "/dumps/{id}_hap1.txt",
+        sample_hap2=NEW_KMER_DIR + "/dumps/{id}_hap2.txt",
+        sample_shared=NEW_KMER_DIR + "/dumps/{id}_shared.txt",
+        script="scripts/fill_zero_kmers.py"
+    output:
+        hap1=NEW_KMER_DIR + "/counts/{id}_hap1_kmer_counts.tsv",
+        hap2=NEW_KMER_DIR + "/counts/{id}_hap2_kmer_counts.tsv",
+        shared=NEW_KMER_DIR + "/counts/{id}_shared_kmer_counts.tsv"
+    conda:
+        "envs/kmc.yaml"
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/counts
+        python {input.script} {input.ref_hap1} {input.sample_hap1} {output.hap1}
+        python {input.script} {input.ref_hap2} {input.sample_hap2} {output.hap2}
+        python {input.script} {input.ref_shared} {input.sample_shared} {output.shared}
+        """
+
+
+rule kmer_boxplot:
+    input:
+        hap1=expand(
+            NEW_KMER_DIR + "/counts/{id}_hap1_kmer_counts.tsv",
+            id=NEW_SAMPLES
+        ),
+        hap2=expand(
+            NEW_KMER_DIR + "/counts/{id}_hap2_kmer_counts.tsv",
+            id=NEW_SAMPLES
+        ),
+        shared=expand(
+            NEW_KMER_DIR + "/counts/{id}_shared_kmer_counts.tsv",
+            id=NEW_SAMPLES
+        ),
+        script="scripts/kmer_boxplot.py"
+    output:
+        NEW_KMER_DIR + "/plots/png/all_samples_kmer_boxplot.png"
+    params:
+        samples=" ".join(NEW_SAMPLES)
+    conda:
+        "envs/general.yaml"
+    resources:
+        runtime=60,
+        mem_mb=128000,
+        mem=128000,
+        cpus=1
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/plots/png
+        python {input.script} --hap1 {input.hap1} --hap2 {input.hap2} --shared {input.shared} --samples {params.samples} --output {output}
+        """
+
+
+rule call_kmer_genotypes:
+    input:
+        hap1=expand(
+            NEW_KMER_DIR + "/counts/{id}_hap1_kmer_counts.tsv",
+            id=NEW_SAMPLES
+        ),
+        hap2=expand(
+            NEW_KMER_DIR + "/counts/{id}_hap2_kmer_counts.tsv",
+            id=NEW_SAMPLES
+        ),
+        shared=expand(
+            NEW_KMER_DIR + "/counts/{id}_shared_kmer_counts.tsv",
+            id=NEW_SAMPLES
+        ),
+        script="scripts/kmer_genotype.py"
+    output:
+        NEW_KMER_DIR + "/genotypes/kmer_genotypes.tsv"
+    conda:
+        "envs/general.yaml"
+    resources:
+        runtime=60,
+        mem_mb=64000,
+        mem=64000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        mkdir -p {NEW_KMER_DIR}/genotypes
+        python {input.script} --counts-dir {params.counts_dir} --samples {params.samples} --output {output}
+        """
