@@ -1,0 +1,149 @@
+dtri = "/scratch/sat256/illumina/snakemake_pipeline/ref_genomes/dtri_genome.fasta"
+
+
+NEW_DIR = "batch_2/dtri_single_fly_20260901"
+NEW_FASTQ_DIR = f"{NEW_DIR}/fastqs"
+NEW_KMER_DIR = f"{NEW_DIR}/kmers"
+
+#example samples:
+NEW_SAMPLES = ["Y1695422", "Y1695423", "Y1695424", "Y1695428", "Y1695429", "Y1695430", "Y1695431", "Y1695432", "Y1695609", "Y1695610", "Y1695611", "Y1695617"]
+
+rule all:
+    input:
+        NEW_DIR + "/coverage/coverage.png"
+
+rule faidx_dtri:
+    input:
+        dtri
+    output:
+        dtri + ".fai"
+    conda:
+        "envs/general.yaml"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	14
+    threads:
+        14
+    shell:
+        "samtools faidx {input}"
+
+rule filtered_genome_dtri:
+    input:
+        dtri + ".fai"
+    output:
+        "filtered_genome/dtri.fai"
+    conda:
+        "envs/general.yaml"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	14
+    threads:
+        14
+    shell:
+         r"""awk 'BEGIN{{OFS="\t"}} $1 ~ /#Muller_/ || $1 ~ /#Y_scaffold_/ {{print $1, $2}}' {input} > {output}"""
+
+rule makewindows_dtri:
+    input:
+        "filtered_genome/dtri.fai"
+    output:
+        "windowed_file/dtri.bed"
+    conda:
+        "envs/general.yaml"
+    resources:
+        runtime = 60*6,
+        mem_mb = 64000,
+        mem = 64000,
+        cpus = 	14
+    threads:
+        14
+    shell:
+        "bedtools makewindows -g {input} -w 20000 > {output}"
+
+rule bedtools_coverage:
+    input:
+        bam=NEW_DIR + "/markdup/{id}.bam",
+        window="windowed_file/dtri.bed"
+    output:
+        NEW_DIR + "/coverage/{id}.tsv"
+    conda:
+        "envs/general.yaml"
+    log:
+        NEW_DIR + "/logs/bedtools_coverage/{id}.log"
+    resources:
+        runtime=60*6,
+        mem_mb=128000,
+        mem=128000,
+        cpus=1
+    threads:
+        1
+    shell:
+        """
+        mkdir -p {NEW_DIR}/coverage
+        mkdir -p {NEW_DIR}/logs/bedtools_coverage
+        bedtools coverage -a {input.window} -b {input.bam} -mean > {output} 2> {log}
+        """
+
+
+rule normalize:
+    input:
+        NEW_DIR + "/coverage/{id}.tsv"
+    output:
+        NEW_DIR + "/normalized/{id}.tsv"
+    conda:
+        "envs/general.yaml"
+    log:
+        NEW_DIR + "/logs/normalize/{id}.log"
+    resources:
+        runtime=60*6,
+        mem_mb=16000,
+        mem=16000,
+        cpus=1
+    threads:
+        1
+    script:
+        "scripts/normalize.py"
+
+
+rule combine_dtri:
+    input:
+        expand(
+            NEW_DIR + "/normalized/{id}.tsv",
+            id=NEW_SAMPLES
+        )
+    output:
+        NEW_DIR + "/coverage/dtri_combined.tsv"
+    conda:
+        "envs/general.yaml"
+    log:
+        NEW_DIR + "/logs/combine_dtri/dtri.log"
+    resources:
+        runtime=60*6,
+        mem_mb=64000,
+        mem=64000,
+        cpus=14
+    threads:
+        14
+    shell:
+        """
+        mkdir -p {NEW_DIR}/coverage
+        mkdir -p {NEW_DIR}/logs/combine_dtri
+        head -n 1 {input[0]} > {output}
+        for f in {input}; do
+            tail -n +2 "$f" >> {output}
+        done
+        """
+
+
+rule coverage_boxplot:
+    input:
+        NEW_DIR + "/coverage/dtri_combined.tsv"
+    output:
+        plot=NEW_DIR + "/coverage/coverage.png"
+    conda:
+        "envs/general.yaml"
+    script:
+        "scripts/coverage_boxplot.py"
