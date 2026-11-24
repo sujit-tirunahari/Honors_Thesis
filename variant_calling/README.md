@@ -15,7 +15,7 @@ The pipeline uses Snakemake to perform the following steps:
 5. **Variant calling:** FreeBayes identifies genetic variants across genomic regions, which are processed in chunks and combined using BCFtools.
 6. **Variant filtering:** VCFtools utilities and BCFtools apply quality and genotype-level filters to the identified variants.
 
-Both pipelines follow the same general workflow, with different read-processing and alignment commands to depending on paired-end and single-end sequencing data.
+Both pipelines follow the same general workflow, with different read-processing and alignment commands depending on paired-end and single-end sequencing data.
 
 ## Input Files
 
