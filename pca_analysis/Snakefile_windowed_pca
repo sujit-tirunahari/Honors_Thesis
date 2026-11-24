@@ -1,0 +1,31 @@
+rule all:
+    input:
+        "batch_2/winpca_dtri/Muller_D.pc_1.html"
+
+rule winpca_muller_d:
+    input:
+        vcf="batch_2/filtered_dtri/dtri_filtered.vcf.gz",
+        tbi="batch_2/filtered_dtri/dtri_filtered.vcf.gz.tbi",
+        fai="ref_genomes/dtri_genome.fasta.fai"
+    output:
+        hetp="batch_2/winpca_dtri/Muller_D.hetp.tsv.gz",
+        pc1="batch_2/winpca_dtri/Muller_D.pc_1.tsv.gz",
+        pc2="batch_2/winpca_dtri/Muller_D.pc_2.tsv.gz",
+        stat="batch_2/winpca_dtri/Muller_D.stat.tsv.gz",
+        plot="batch_2/winpca_dtri/Muller_D.pc_1.html"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/winpca_dtri/Muller_D.log"
+    resources:
+        runtime=60*24,
+        mem_mb=16000,
+        mem=16000,
+        cpus=6
+    threads:
+        6
+    shell:
+        """
+        /scratch/sat256/illumina/snakemake_pipeline/winpca/winpca/winpca pca -t {threads} batch_2/winpca_dtri/Muller_D {input.vcf} dtri#1#Muller_D:1-92261862 > {log} 2>&1
+        /scratch/sat256/illumina/snakemake_pipeline/winpca/winpca/winpca chromplot batch_2/winpca_dtri/Muller_D dtri#1#Muller_D:1-92261862 -i 5 >> {log} 2>&1
+        """

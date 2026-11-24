@@ -1,0 +1,46 @@
+rule all:
+    input:
+        "batch_2/pca/pca.PC1-2.html"
+
+rule pca_creation:
+    input:
+        vcf="batch_2/filtered_dtri/dtri_filtered.vcf.gz",
+        tbi="batch_2/filtered_dtri/dtri_filtered.vcf.gz.tbi",
+        fai="ref_genomes/dtri_genome.fasta.fai"
+    output:
+        pc="batch_2/pca/pca.pc.tsv.gz",
+        ve="batch_2/pca/pca.ve.tsv.gz"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/pca/pca_creation.log"
+    resources:
+        runtime=60*24,
+        mem_mb=16000,
+        mem=16000,
+        cpus=6
+    threads:
+        6
+    shell:
+        "python utilities/vcf_pca.py pca {input.vcf} batch_2/pca/pca  > {log} 2>&1" 
+
+
+rule pca_graph:
+    input:
+        pc="batch_2/pca/pca.pc.tsv.gz",
+        ve="batch_2/pca/pca.ve.tsv.gz"
+    output:
+        plot="batch_2/pca/pca.PC1-2.html"
+    conda:
+        "envs/general.yaml"
+    log:
+        "logs/batch_2/pca/pca_creation.log"
+    resources:
+        runtime=60*24,
+        mem_mb=16000,
+        mem=16000,
+        cpus=6
+    threads:
+        6
+    shell:
+        "python utilities/vcf_pca.py plot batch_2/pca/pca > {log} 2>&1"
