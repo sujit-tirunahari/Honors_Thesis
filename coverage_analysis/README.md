@@ -32,4 +32,4 @@ Reference genomes and sequencing data are not included in this repository.
 
 ## Research Context
 
-This pipeline was developed as part to investigating persistent heterozygosity and inversion polymorphism in *Drosophila triauraria*. Analyzing sequencing coverage across genomic regions helps characterize variation in read depth and identify potential differences in genomic representation, particularly across Muller element D.
+This pipeline was developed to analyze sequencing coverage across genomic regions and help characterize variation in read depth and identify potential differences in genomic representation, particularly across Muller element D in *Drosophila triauraria*.
