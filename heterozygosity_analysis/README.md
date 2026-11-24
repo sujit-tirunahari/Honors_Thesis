@@ -29,4 +29,4 @@ Reference genomes and sequencing data are not included in this repository.
 
 ## Research Context
 
-This pipeline was developed as part of an honors thesis investigating persistent heterozygosity and inversion polymorphism in *Drosophila triauraria*. Visualizing genotype distributions across the genome helps identify regions of elevated heterozygosity and characterize differences between genomic regions, particularly the inversion polymorphism on Muller element D.
+This pipeline was developed to visualize genotype distributions across the genome to help identify regions of elevated heterozygosity and characterize differences between genomic regions, particularly the inversion polymorphism on Muller element D in *Drosophila triauraria*.
