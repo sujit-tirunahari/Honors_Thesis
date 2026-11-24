@@ -15,15 +15,13 @@ The pipeline uses Snakemake to perform the following steps:
 5. **Variant calling:** FreeBayes identifies genetic variants across genomic regions, which are processed in chunks and combined using BCFtools.
 6. **Variant filtering:** VCFtools utilities and BCFtools apply quality and genotype-level filters to the identified variants.
 
-Both pipelines follow the same general workflow, with different read-processing and alignment commands to accommodate paired-end and single-end sequencing data.
+Both pipelines follow the same general workflow, with different read-processing and alignment commands to depending on paired-end and single-end sequencing data.
 
 ## Input Files
 
 - *D. triauraria* reference genome assembly (`.fasta`).
 - Illumina FASTQ files containing paired-end or single-end sequencing reads.
 - Genomic region definitions for chunked variant calling.
-
-Reference genomes and sequencing data are not included in this repository.
 
 ## Outputs
 
@@ -34,4 +32,4 @@ Reference genomes and sequencing data are not included in this repository.
 
 ## Research Context
 
-This pipeline was developed as part of an honors thesis investigating persistent heterozygosity and inversion polymorphism in *Drosophila triauraria*. The identified genetic variants provide a basis for characterizing patterns of heterozygosity across the genome, particularly on Muller element D, and for downstream genotype and population genetic analyses.
+This pipeline was developed to identify genetic variants and provide a basis for characterizing patterns of heterozygosity across the genome, particularly on Muller element D, and was used for downstream genotype and population genetic analyses.
