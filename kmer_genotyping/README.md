@@ -31,4 +31,4 @@ Reference genomes and sequencing data are not included in this repository.
 
 ## Research Context
 
-This pipeline was developed as part of an honors thesis investigating persistent heterozygosity and inversion polymorphism on Muller element D in *Drosophila triauraria*. K-mer-based genotyping provides a method for identifying haplotype combinations in sequenced individuals and studying the inheritance of the two haplotypes.
+This pipeline was developed to identify haplotype combinations in sequenced individuals and study the inheritance of the two haplotypes.
