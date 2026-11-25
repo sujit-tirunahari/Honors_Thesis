@@ -1,0 +1,85 @@
+configfile: "envs/config.yaml"
+
+LINEAGE = config["busco"]["lineage"]
+V2_DIR = "resource_files/v2_haps"
+HAPS = ["hap1", "hap2"]
+
+rule prepare_genespace_input_v2:
+    input:
+        gff="results/v2/annotations/{muller}.{hap}_busco.gff",
+        genome=lambda wc: f"{V2_DIR}/{wc.muller}.{wc.hap}.fasta"
+    output:
+        gff="results/v2/genespace_input/{muller}/{hap}/annotation.gff",
+        genome="results/v2/genespace_input/{muller}/{hap}/assembly.fa"
+    shell:
+        """
+        mkdir -p results/v2/genespace_input/{wildcards.muller}/{wildcards.hap}
+        cp {input.gff} {output.gff}
+        cp {input.genome} {output.genome}
+        """
+
+rule parse_genespace_input_v2:
+    input:
+        gffs=lambda wc: expand(
+            "results/v2/genespace_input/{muller}/{hap}/annotation.gff",
+            muller=wc.muller,
+            hap=HAPS
+        ),
+        genomes=lambda wc: expand(
+            "results/v2/genespace_input/{muller}/{hap}/assembly.fa",
+            muller=wc.muller,
+            hap=HAPS
+        )
+    output:
+        run_dir=directory("results/v2/genespace/{muller}/run_dir")
+    params:
+        input_dir=lambda wc: f"results/v2/genespace_input/{wc.muller}",
+        script="external/snake-GENESPACE/workflow/scripts/parse_genespace_input.sh",
+        log_dir=lambda wc: f"results/v2/logs/genespace/{wc.muller}/parsing"
+    threads:
+        8
+    resources:
+        mem_mb=32000,
+        runtime=60*6
+    conda:
+        "envs/genespace.yaml"
+    shell:
+        """
+        mkdir -p {params.log_dir}
+        bash {params.script} -i {params.input_dir} -o {output.run_dir} -l {params.log_dir} -c {threads}
+        """
+
+rule install_mcscanx:
+    output:
+        "results/genespace/MCScanX/MCScanX"
+    conda:
+        "envs/genespace.yaml"
+    shell:
+        """
+        mkdir -p results/genespace
+        if [ ! -d results/genespace/MCScanX/.git ]; then
+            git clone https://github.com/wyp1125/MCScanX results/genespace/MCScanX
+        fi
+        make -C results/genespace/MCScanX
+        test -x {output}
+        """
+
+rule run_genespace_v2:
+    input:
+        genespace_run_dir="results/v2/genespace/{muller}/run_dir",
+        mcscan="results/genespace/MCScanX/MCScanX"
+    output:
+        "results/v2/logs/genespace/{muller}/genespace_run.log"
+    params:
+        mc_scan_dir="results/genespace/MCScanX"
+    log:
+        "results/v2/logs/genespace/{muller}/genespace_run.log"
+    threads:
+        16
+    resources:
+        mem_mb=64000,
+        runtime=60*24
+    conda:
+        "envs/genespace.yaml"
+    script:
+        "external/snake-GENESPACE/workflow/scripts/run_genespace.R"

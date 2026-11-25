@@ -1,0 +1,74 @@
+configfile: "envs/config.yaml"
+
+SAMPLES = list(config["samples"].keys())
+LINEAGE = config["busco"]["lineage"]
+
+rule prepare_genespace_input:
+    input:
+        gff="results/annotations/{sample}_busco.gff",
+        genome=lambda wc: config["samples"][wc.sample]["fasta"]
+    output:
+        gff="results/genespace_input/{sample}/annotation.gff",
+        genome="results/genespace_input/{sample}/assembly.fa"
+    shell:
+        """
+        mkdir -p results/genespace_input/{wildcards.sample}
+        cp {input.gff} {output.gff}
+        cp {input.genome} {output.genome}
+        """
+
+rule parse_genespace_input:
+    input:
+        gffs=expand("results/genespace_input/{sample}/annotation.gff",sample=SAMPLES),
+        genomes=expand("results/genespace_input/{sample}/assembly.fa",sample=SAMPLES)
+    output:
+        run_dir=directory("results/genespace/run_dir")
+    params:
+        input_dir="results/genespace_input",
+        script="external/snake-GENESPACE/workflow/scripts/parse_genespace_input.sh",
+        log_dir="results/logs/genespace/parsing"
+    threads:
+        8
+    resources:
+        mem_mb=32000,
+        runtime=60*6
+    conda:
+        "envs/genespace.yaml"
+    shell:
+        """
+        mkdir -p {params.log_dir}
+        bash {params.script} -i {params.input_dir} -o {output.run_dir} -l {params.log_dir} -c {threads}
+        """
+
+rule install_mcscanx:
+    output:
+        directory("results/genespace/MCScanX")
+    conda:
+        "envs/genespace.yaml"
+    shell:
+        """
+        mkdir -p results/genespace
+        git clone https://github.com/wyp1125/MCScanX {output}
+        make -C {output}
+        test -x {output}/MCScanX
+        """
+
+rule run_genespace:
+    input:
+        genespace_run_dir="results/genespace/run_dir",
+        mcscan_dir="results/genespace/MCScanX"
+    output:
+        "results/logs/genespace/genespace_run.log"
+    params:
+        mc_scan_dir="results/genespace/MCScanX"
+    log:
+        "results/logs/genespace/genespace_run.log"
+    threads:
+        16
+    resources:
+        mem_mb=64000,
+        runtime=60*24
+    conda:
+        "envs/genespace.yaml"
+    script:
+        "external/snake-GENESPACE/workflow/scripts/run_genespace.R"
