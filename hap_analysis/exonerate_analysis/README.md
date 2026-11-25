@@ -1,4 +1,4 @@
-# Exonerate Protein-to-Genome Analysis
+# Exonerate Analysis
 
 ## Overview
 
