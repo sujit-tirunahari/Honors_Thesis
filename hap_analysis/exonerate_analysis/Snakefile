@@ -1,0 +1,40 @@
+
+configfile: "envs/config.yaml"
+
+V2_DIR = "resource_files/v2_haps"
+
+HAPS = ["hap1", "hap2"]
+
+EXONERATE_GENES = list(config["exonerate"]["proteins"].keys())
+
+
+rule exonerate_all:
+    input:
+        expand(
+            "results/v2/exonerate/Muller_D/{gene}/{hap}.exonerate.txt",
+            gene=EXONERATE_GENES,
+            hap=HAPS
+        )
+
+
+rule exonerate_muller_d:
+    input:
+        protein=lambda wc: config["exonerate"]["proteins"][wc.gene],
+        genome=lambda wc: f"{V2_DIR}/Muller_D.{wc.hap}.fasta"
+    output:
+        alignment="results/v2/exonerate/Muller_D/{gene}/{hap}.exonerate.txt"
+    log:
+        "results/v2/exonerate/logs/{gene}_{hap}.log"
+    threads: 1
+    resources:
+        mem_mb=16000,
+        runtime=240
+    conda:
+        "envs/exonerate.yaml"
+    shell:
+        """
+        mkdir -p "$(dirname {output.alignment})"
+        mkdir -p "$(dirname {log})"
+        exonerate --model protein2genome --query {input.protein} --target {input.genome} --bestn 1 --showalignment yes --showtargetgff yes --showquerygff no --showvulgar yes --showcigar no > {output.alignment} 2> {log}
+        test -s {output.alignment}
+        """

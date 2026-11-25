@@ -1,0 +1,25 @@
+samples:
+  hap1:
+    fasta: "/scratch/sat256/hap_analysis/snakemake_pipeline/resource_files/hap_genomes/asm.hic.hap1.p_ctg.fasta"
+
+  hap2:
+    fasta: "/scratch/sat256/hap_analysis/snakemake_pipeline/resource_files/hap_genomes/asm.hic.hap2.p_ctg.fasta"
+
+
+
+exonerate:
+  proteins:
+    ATP_dependent_RNA_helicase_dbp2: "resource_files/exonerate/ATP_dependent_RNA_helicase_dbp2.faa"
+    60S_ribosomal_protein_L15: "resource_files/exonerate/60S_ribosomal_protein_L15.faa"
+    tryptophan_5_hydroxylase_1: "resource_files/exonerate/tryptophan_5_hydroxylase_1.faa"
+    DnaJ_like_protein_60: "resource_files/exonerate/DnaJ_like_protein_60.faa"
+    nucleobindin_2: "resource_files/exonerate/nucleobindin_2.faa"
+
+
+
+busco:
+  lineage: "diptera_odb12.2"
+
+resources:
+  busco_threads: 16
+  busco_memory: 32000

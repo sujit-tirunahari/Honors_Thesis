@@ -1,0 +1,6 @@
+name: exonerate
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - exonerate
