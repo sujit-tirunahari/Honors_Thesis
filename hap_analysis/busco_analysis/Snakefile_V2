@@ -1,0 +1,160 @@
+configfile: "envs/config.yaml"
+
+LINEAGE = config["busco"]["lineage"]
+V2_DIR = "resource_files/v2_haps"
+V2_SAMPLES = ["Muller_B.hap1", "Muller_B.hap2", "Muller_C.hap1", "Muller_C.hap2", "Muller_D.hap1", "Muller_D.hap2"]
+
+rule busco_v2:
+    input:
+        genome=lambda wc: f"{V2_DIR}/{wc.sample}.fasta"
+    output:
+        table="results/v2/busco/{sample}/run_" + LINEAGE + "/full_table.tsv",
+        summary="results/v2/busco/{sample}/run_" + LINEAGE + "/short_summary.txt"
+    params:
+        out=lambda wc: wc.sample,
+        out_path="results/v2/busco",
+        lineage=LINEAGE
+    threads:
+        config["resources"]["busco_threads"]
+    resources:
+        mem_mb=config["resources"]["busco_memory"],
+        runtime=60*12
+    conda:
+        "envs/general.yaml"
+    shell:
+        """
+        busco -i {input.genome} -o {params.out} --out_path {params.out_path} -m genome -l {params.lineage} -c {threads} --augustus --augustus_species=fly --force --skip_bbtools
+        """
+
+
+rule combine_busco_gffs_v2:
+    input:
+        table="results/v2/busco/{sample}/run_" + LINEAGE + "/full_table.tsv"
+    output:
+        gff="results/v2/annotations/{sample}_busco.gff"
+    params:
+        gff_dir=lambda wc: (
+            f"results/v2/busco/{wc.sample}/run_{LINEAGE}/augustus_output/gff"
+        )
+    shell:
+        """
+        set -euo pipefail
+
+        mkdir -p results/v2/annotations
+
+        files=( {params.gff_dir}/*.gff )
+
+        existing=()
+        for f in "${{files[@]}}"; do
+            if [ -f "$f" ]; then
+                existing+=("$f")
+            fi
+        done
+
+        if [ ${{#existing[@]}} -eq 0 ]; then
+            echo "ERROR: No AUGUSTUS GFF files found" >&2
+            exit 1
+        fi
+
+        cat "${{existing[@]}}" > "{output.gff}"
+
+        test -s "{output.gff}"
+        """
+
+        
+rule combine_busco_proteins_v2:
+    input:
+        table="results/v2/busco/{sample}/run_" + LINEAGE + "/full_table.tsv"
+    output:
+        faa="results/v2/proteins/{sample}_busco.faa"
+    params:
+        busco_dir=lambda wc: (
+            f"results/v2/busco/{wc.sample}/run_{LINEAGE}/busco_sequences"
+        )
+    shell:
+        """
+        mkdir -p results/v2/proteins
+
+        files=(
+            {params.busco_dir}/single_copy_busco_sequences/*.faa
+            {params.busco_dir}/multi_copy_busco_sequences/*.faa
+        )
+        existing=()
+        for f in "${{files[@]}}"; do
+            if [ -f "$f" ]; then
+                existing+=("$f")
+            fi
+        done
+        if [ ${{#existing[@]}} -eq 0 ]; then
+            echo "ERROR: No BUSCO FAA files found" >&2
+            exit 1
+        fi
+        cat "${{existing[@]}}" > {output.faa}
+        """
+
+
+
+rule combine_busco_cds_v2:
+    input:
+        table="results/v2/busco/{sample}/run_" + LINEAGE + "/full_table.tsv"
+    output:
+        cds="results/v2/cds/{sample}_busco.fna"
+    params:
+        busco_dir=lambda wc: (
+            f"results/v2/busco/{wc.sample}/run_{LINEAGE}/busco_sequences"
+        )
+    shell:
+        """
+        set -euo pipefail
+
+        mkdir -p results/v2/cds
+
+        files=(
+            {params.busco_dir}/single_copy_busco_sequences/*.fna
+            {params.busco_dir}/multi_copy_busco_sequences/*.fna
+        )
+
+        existing=()
+        for f in "${{files[@]}}"; do
+            if [ -f "$f" ]; then
+                existing+=("$f")
+            fi
+        done
+
+        if [ ${{#existing[@]}} -eq 0 ]; then
+            echo "ERROR: No BUSCO FNA files found" >&2
+            exit 1
+        fi
+
+        cat "${{existing[@]}}" > "{output.cds}"
+
+        test -s "{output.cds}"
+        """
+
+
+rule busco_comparison:
+    shell:
+        "python resource_files/scripts/compare_busco_haplotypes.py"
+
+rule busco_genes:
+    shell:
+        "python resource_files/scripts/compare_busco_genes.py"
+
+rule busco_descriptions:
+    shell:
+        "python resource_files/scripts/busco_descriptions.py"
+
+rule all_busco_v2:
+    input:
+        expand(
+            "results/v2/annotations/{sample}_busco.gff",
+            sample=V2_SAMPLES
+        ),
+        expand(
+            "results/v2/proteins/{sample}_busco.faa",
+            sample=V2_SAMPLES
+        ),
+        expand(
+            "results/v2/cds/{sample}_busco.fna",
+            sample=V2_SAMPLES
+        )

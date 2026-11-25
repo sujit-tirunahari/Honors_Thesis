@@ -1,0 +1,55 @@
+configfile: "envs/config.yaml"
+
+SAMPLES = list(config["samples"].keys())
+LINEAGE = config["busco"]["lineage"]
+
+rule busco:
+    input:
+        genome=lambda wc: config["samples"][wc.sample]["fasta"]
+    output:
+        table="results/busco/{sample}/run_" + LINEAGE + "/full_table.tsv",
+        summary="results/busco/{sample}/run_" + LINEAGE + "/short_summary.txt"
+    params:
+        out=lambda wc: wc.sample,
+        out_path="results/busco",
+        lineage=LINEAGE
+    threads:
+        config["resources"]["busco_threads"]
+    resources:
+        mem_mb=config["resources"]["busco_memory"],
+        runtime=60*12
+    conda:
+        "envs/general.yaml"
+    shell:
+        """
+        busco -i {input.genome} -o {params.out} --out_path {params.out_path} -m genome -l {params.lineage} -c {threads} --force --skip_bbtools
+        """
+
+
+rule combine_busco_gffs:
+    input:
+        table= "results/busco/{sample}/run_" + LINEAGE + "/full_table.tsv"
+    output:
+        gff="results/annotations/{sample}_busco.gff"
+    params:
+        busco_dir="results/busco/{sample}/run_" + LINEAGE +
+        "/busco_sequences"
+    shell:
+        """
+        mkdir -p results/annotations
+        cat {params.busco_dir}/single_copy_busco_sequences/*.gff {params.busco_dir}/multi_copy_busco_sequences/*.gff > {output.gff}
+        """
+
+rule combine_busco_proteins:
+    input:
+        table="results/busco/{sample}/run_" + LINEAGE + "/full_table.tsv"
+    output:
+        faa="results/proteins/{sample}_busco.faa"
+    params:
+        busco_dir="results/busco/{sample}/run_" + LINEAGE +
+            "/busco_sequences"
+    shell:
+        """
+        mkdir -p results/proteins
+        cat {params.busco_dir}/single_copy_busco_sequences/*.faa {params.busco_dir}/multi_copy_busco_sequences/*.faa > {output.faa}
+        """
