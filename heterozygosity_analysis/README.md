@@ -2,7 +2,7 @@
 
 ## Overview
 
-This pipeline processes and visualizes genetic variants identified from whole-genome sequencing data in *Drosophila triauraria* and *Drosophila auraria*. The analysis focuses on characterizing patterns of heterozygosity and genotype distributions across the genome, particularly on Muller element D.
+This pipeline processes and visualizes genetic variants identified from whole-genome sequencing data in *Drosophila triauraria*. The analysis focuses on characterizing patterns of heterozygosity and genotype distributions across the genome, particularly on Muller element D.
 
 ## How It Works
 
