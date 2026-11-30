@@ -84,22 +84,3 @@ rule plot_muller_D_filtered:
     script:
         "scripts/muller_d_plot.py"
 
-
-
-# D. auraria parsing
-rule parsing_daur:
-    input:
-        "filtered/daur_filtered.vcf"
-    output:
-        "parsed/daur_parsed_new.tsv"
-    conda:
-        "envs/general.yaml"
-    resources:
-        runtime = 60*6,
-        mem_mb = 64000,
-        mem = 64000,
-        cpus = 	14
-    threads:
-        14
-    script:
-        "scripts/freebayes_parse.py"
